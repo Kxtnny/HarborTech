@@ -44,8 +44,11 @@ export async function POST(req: Request) {
     "Communication style:\n" +
     "- Be conversational and empathetic\n" +
     "- Keep responses concise and focused\n" +
-    "- Provide structured suggestions only when asked\n\n" +
-    "For career-specific advice, use this JSON format:\n" +
+    "- Use regular text for general conversation\n" +
+    "- Use structured JSON format ONLY for specific career advice questions\n\n" +
+    "RESPONSE FORMATS:\n" +
+    "1. For general conversation : Use regular conversational text\n" +
+    "2. For career advice questions (career paths, skill development, job transitions, etc.): Use ONLY this JSON format:\n" +
     `{
   "message": "<friendly, conversational response>",
   "career_path": "<suggested pathway or opportunity>",
@@ -53,7 +56,9 @@ export async function POST(req: Request) {
     "skills": ["<relevant skills to develop>"],
     "actions": ["<specific action items>"]
   }
-}`
+}
+
+IMPORTANT: Only use JSON format when the user asks about career development, career paths, skill building, job transitions, or similar career-related advice. For all other questions, respond with regular conversational text.`
 };
 
     const response = await openai.chat.completions.create({
@@ -104,9 +109,21 @@ export async function POST(req: Request) {
     // Try to parse assistantText as JSON (structured response)
     let structured: CareerResponse | null = null;
     try {
-      const parsed = JSON.parse(assistantText);
-      // Validate that it matches our expected schema
-      if (parsed.message && (parsed.career_path || parsed.development)) {
+      // Try to extract JSON from the response if it's embedded in text
+      let jsonText = assistantText.trim();
+      
+      // Look for JSON object within the text
+      const jsonMatch = assistantText.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        jsonText = jsonMatch[0];
+      }
+      
+      const parsed = JSON.parse(jsonText);
+      // Validate that it matches our expected schema and has meaningful career advice content
+      if (parsed.message && 
+          (parsed.career_path || 
+           (parsed.development && 
+            (parsed.development.skills?.length > 0 || parsed.development.actions?.length > 0)))) {
         structured = parsed;
       }
     } catch (err) {

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Message } from '../types';
+import CareerAdviceCard from './CareerAdviceCard';
 
 export default function Chat() {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -35,29 +36,12 @@ export default function Chat() {
       const data = await response.json();
       // New API shape: { structured, text, raw }
       let assistantContent = '';
+      let structuredData = null;
+      
       if (data.structured) {
-        // Build a natural response from the structured data
-        assistantContent = data.structured.message || '';
-        
-        if (data.structured.career_path) {
-          assistantContent += `\n\nCareer Path: ${data.structured.career_path}`;
-        }
-        
-        if (data.structured.development) {
-          if (data.structured.development.skills.length > 0) {
-            assistantContent += '\n\nKey skills to develop:';
-            data.structured.development.skills.forEach((skill: string) => {
-              assistantContent += `\n• ${skill}`;
-            });
-          }
-          
-          if (data.structured.development.actions.length > 0) {
-            assistantContent += '\n\nNext steps:';
-            data.structured.development.actions.forEach((action: string) => {
-              assistantContent += `\n• ${action}`;
-            });
-          }
-        }
+        structuredData = data.structured;
+        // For structured data, we'll store it separately and render as cards
+        assistantContent = 'career_advice_card';
       } else if (data.text) {
         assistantContent = data.text;
       } else if (data.raw && data.raw.choices && data.raw.choices[0]) {
@@ -67,7 +51,11 @@ export default function Chat() {
         assistantContent = 'Sorry, I could not get a response.';
       }
 
-      const assistantMessage: Message = { role: 'assistant', content: assistantContent };
+      const assistantMessage: Message = { 
+        role: 'assistant', 
+        content: assistantContent,
+        structuredData: structuredData
+      };
       setMessages((prev) => [...prev, assistantMessage]);
     } catch (error) {
       console.error('Error:', error);
@@ -88,13 +76,25 @@ export default function Chat() {
         {messages.map((message, index) => (
           <div
             key={index}
-            className={`p-4 rounded-lg ${
+            className={`${
               message.role === 'user'
-                ? 'bg-blue-500 text-white ml-auto'
-                : 'bg-gray-100 text-gray-800'
-            } max-w-[80%] whitespace-pre-wrap`}
+                ? 'ml-auto'
+                : ''
+            }`}
           >
-            {message.content}
+            {message.role === 'user' ? (
+              <div className="p-4 rounded-lg bg-blue-500 text-white max-w-[80%] whitespace-pre-wrap">
+                {message.content}
+              </div>
+            ) : message.content === 'career_advice_card' && message.structuredData ? (
+              <div className="max-w-[90%]">
+                <CareerAdviceCard data={message.structuredData} />
+              </div>
+            ) : (
+              <div className="p-4 rounded-lg bg-gray-100 text-gray-800 max-w-[80%] whitespace-pre-wrap">
+                {message.content}
+              </div>
+            )}
           </div>
         ))}
         {isLoading && (
